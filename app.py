@@ -1,0 +1,97 @@
+"""Interface Streamlit de l'assistant conversationnel basé sur Ollama."""
+
+import streamlit as st
+
+from config import DEFAULT_MODEL, DEFAULT_SYSTEM_PROMPT
+from llm import OllamaError, chat, list_models
+from utils.history import add_message, new_history, visible_messages
+
+st.set_page_config(page_title="Assistant LLM local", page_icon="🤖", layout="centered")
+
+
+def init_session_state():
+    if "history" not in st.session_state:
+        st.session_state.history = new_history()
+    if "system_prompt" not in st.session_state:
+        st.session_state.system_prompt = DEFAULT_SYSTEM_PROMPT
+    if "model" not in st.session_state:
+        st.session_state.model = DEFAULT_MODEL
+
+
+def reset_conversation():
+    st.session_state.history = new_history(st.session_state.system_prompt)
+
+
+def render_sidebar(available_models: list[str]):
+    st.sidebar.title("⚙️ Paramètres")
+
+    if available_models:
+        current = st.session_state.model
+        index = available_models.index(current) if current in available_models else 0
+        st.session_state.model = st.sidebar.selectbox(
+            "Modèle LLM", available_models, index=index
+        )
+    else:
+        st.sidebar.warning(
+            "Aucun modèle détecté. Téléchargez-en un avec `ollama pull <modele>`."
+        )
+
+    new_prompt = st.sidebar.text_area(
+        "Prompt système", value=st.session_state.system_prompt, height=120
+    )
+    if new_prompt != st.session_state.system_prompt:
+        st.session_state.system_prompt = new_prompt
+
+    if st.sidebar.button("🔄 Nouvelle conversation", use_container_width=True):
+        reset_conversation()
+        st.rerun()
+
+
+def render_conversation():
+    for message in visible_messages(st.session_state.history):
+        with st.chat_message(message["role"]):
+            st.markdown(message["content"])
+
+
+def handle_user_input(user_input: str):
+    add_message(st.session_state.history, "user", user_input)
+    with st.chat_message("user"):
+        st.markdown(user_input)
+
+    with st.chat_message("assistant"):
+        placeholder = st.empty()
+        full_response = ""
+        try:
+            for chunk in chat(st.session_state.model, st.session_state.history, stream=True):
+                full_response += chunk
+                placeholder.markdown(full_response + "▌")
+            placeholder.markdown(full_response)
+        except OllamaError as exc:
+            full_response = f"⚠️ {exc}"
+            placeholder.error(full_response)
+
+    add_message(st.session_state.history, "assistant", full_response)
+
+
+def main():
+    init_session_state()
+
+    st.title("🤖 Assistant conversationnel local (Ollama)")
+    st.caption("Propulsé par un modèle LLM exécuté localement avec Ollama.")
+
+    try:
+        available_models = list_models()
+    except OllamaError as exc:
+        available_models = []
+        st.error(str(exc))
+
+    render_sidebar(available_models)
+    render_conversation()
+
+    user_input = st.chat_input("Écrivez votre message ici...")
+    if user_input:
+        handle_user_input(user_input)
+
+
+if __name__ == "__main__":
+    main()
