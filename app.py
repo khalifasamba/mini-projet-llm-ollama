@@ -2,7 +2,7 @@
 
 import streamlit as st
 
-from config import DEFAULT_MODEL, DEFAULT_SYSTEM_PROMPT
+from config import DEFAULT_MODEL, DEFAULT_SYSTEM_PROMPT, DEFAULT_TEMPERATURE
 from llm import OllamaError, chat, list_models
 from utils.export import to_pdf, to_txt
 from utils.history import add_message, new_history, visible_messages
@@ -25,6 +25,8 @@ def init_session_state():
         st.session_state.system_prompt = DEFAULT_SYSTEM_PROMPT
     if "model" not in st.session_state:
         st.session_state.model = DEFAULT_MODEL
+    if "temperature" not in st.session_state:
+        st.session_state.temperature = DEFAULT_TEMPERATURE
     if "conversation_id" not in st.session_state:
         st.session_state.conversation_id = None
 
@@ -60,6 +62,19 @@ def render_sidebar(available_models: list[str]):
     )
     if new_prompt != st.session_state.system_prompt:
         st.session_state.system_prompt = new_prompt
+
+    st.session_state.temperature = st.sidebar.slider(
+        "🌡️ Température",
+        min_value=0.0,
+        max_value=2.0,
+        value=st.session_state.temperature,
+        step=0.1,
+        help=(
+            "Contrôle le caractère aléatoire des réponses : une valeur basse "
+            "(proche de 0) donne des réponses plus précises et déterministes, "
+            "une valeur élevée donne des réponses plus créatives et variées."
+        ),
+    )
 
     if st.sidebar.button("🔄 Nouvelle conversation", use_container_width=True):
         reset_conversation()
@@ -126,7 +141,12 @@ def handle_user_input(user_input: str):
         placeholder = st.empty()
         full_response = ""
         try:
-            for chunk in chat(st.session_state.model, st.session_state.history, stream=True):
+            for chunk in chat(
+                st.session_state.model,
+                st.session_state.history,
+                stream=True,
+                temperature=st.session_state.temperature,
+            ):
                 full_response += chunk
                 placeholder.markdown(full_response + "▌")
             placeholder.markdown(full_response)

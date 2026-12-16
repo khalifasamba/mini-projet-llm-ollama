@@ -2,7 +2,7 @@
 
 import requests
 
-from config import OLLAMA_BASE_URL, REQUEST_TIMEOUT
+from config import DEFAULT_TEMPERATURE, OLLAMA_BASE_URL, REQUEST_TIMEOUT
 
 
 class OllamaError(Exception):
@@ -24,13 +24,25 @@ def list_models() -> list[str]:
     return [model["name"] for model in data.get("models", [])]
 
 
-def chat(model: str, messages: list[dict], stream: bool = False):
+def chat(
+    model: str,
+    messages: list[dict],
+    stream: bool = False,
+    temperature: float = DEFAULT_TEMPERATURE,
+):
     """Envoie l'historique des messages au modèle et retourne la réponse.
 
-    messages : liste de dicts {"role": "system"|"user"|"assistant", "content": str}
-    stream   : si True, retourne un générateur de morceaux de réponse.
+    messages    : liste de dicts {"role": "system"|"user"|"assistant", "content": str}
+    stream      : si True, retourne un générateur de morceaux de réponse.
+    temperature : contrôle le caractère aléatoire/créatif des réponses (0 = déterministe,
+                  plus la valeur est élevée, plus les réponses sont variées).
     """
-    payload = {"model": model, "messages": messages, "stream": stream}
+    payload = {
+        "model": model,
+        "messages": messages,
+        "stream": stream,
+        "options": {"temperature": temperature},
+    }
 
     try:
         response = requests.post(
