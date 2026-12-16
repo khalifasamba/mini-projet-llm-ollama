@@ -4,6 +4,7 @@ import streamlit as st
 
 from config import DEFAULT_MODEL, DEFAULT_SYSTEM_PROMPT
 from llm import OllamaError, chat, list_models
+from utils.export import to_pdf, to_txt
 from utils.history import add_message, new_history, visible_messages
 from utils.storage import (
     create_conversation,
@@ -74,6 +75,33 @@ def render_sidebar(available_models: list[str]):
         if st.sidebar.button(label, key=f"conv_{conv['id']}", use_container_width=True):
             load_conversation(conv["id"])
             st.rerun()
+
+    render_export_buttons()
+
+
+def render_export_buttons():
+    messages = visible_messages(st.session_state.history)
+    if not messages:
+        return
+
+    st.sidebar.divider()
+    st.sidebar.subheader("📤 Exporter la conversation")
+
+    col_txt, col_pdf = st.sidebar.columns(2)
+    col_txt.download_button(
+        "TXT",
+        data=to_txt(messages),
+        file_name="conversation.txt",
+        mime="text/plain",
+        use_container_width=True,
+    )
+    col_pdf.download_button(
+        "PDF",
+        data=to_pdf(messages),
+        file_name="conversation.pdf",
+        mime="application/pdf",
+        use_container_width=True,
+    )
 
 
 def render_conversation():

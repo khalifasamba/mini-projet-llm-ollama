@@ -16,6 +16,7 @@ dialoguer avec un modèle de langage exécuté **localement** via
 - Gestion des erreurs de communication avec Ollama (serveur non démarré, timeout, etc.).
 - **Bonus** — Sauvegarde automatique des conversations dans une base SQLite
   (`conversations.db`) et reprise d'une conversation passée depuis la barre latérale.
+- **Bonus** — Exportation de la conversation affichée au format TXT ou PDF.
 
 ## Modèle LLM utilisé
 
@@ -46,7 +47,8 @@ mini-projet-llm-ollama/
 ├── utils/
 │   ├── __init__.py
 │   ├── history.py        # Gestion de l'historique des conversations
-│   └── storage.py         # Sauvegarde des conversations en SQLite (bonus)
+│   ├── storage.py         # Sauvegarde des conversations en SQLite (bonus)
+│   └── export.py          # Export des conversations en TXT/PDF (bonus)
 └── screenshots/
     └── interface.png
 ```
@@ -106,7 +108,7 @@ Voir le dossier [`screenshots/`](screenshots/) pour un aperçu de l'interface.
 ## Pistes d'amélioration (bonus)
 
 - [x] Sauvegarde des conversations dans SQLite.
-- Exportation des conversations en PDF/TXT.
+- [x] Exportation des conversations en PDF/TXT.
 - Paramétrage de la température du modèle.
 - Statistiques d'utilisation.
 - Système RAG pour interroger des documents PDF.
