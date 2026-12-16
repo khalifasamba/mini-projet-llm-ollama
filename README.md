@@ -14,6 +14,8 @@ dialoguer avec un modèle de langage exécuté **localement** via
 - Sélection du modèle LLM parmi ceux installés sur Ollama.
 - Prompt système modifiable pour définir le comportement de l'assistant.
 - Gestion des erreurs de communication avec Ollama (serveur non démarré, timeout, etc.).
+- **Bonus** — Sauvegarde automatique des conversations dans une base SQLite
+  (`conversations.db`) et reprise d'une conversation passée depuis la barre latérale.
 
 ## Modèle LLM utilisé
 
@@ -43,7 +45,8 @@ mini-projet-llm-ollama/
 ├── .gitignore
 ├── utils/
 │   ├── __init__.py
-│   └── history.py        # Gestion de l'historique des conversations
+│   ├── history.py        # Gestion de l'historique des conversations
+│   └── storage.py         # Sauvegarde des conversations en SQLite (bonus)
 └── screenshots/
     └── interface.png
 ```
@@ -102,7 +105,7 @@ Voir le dossier [`screenshots/`](screenshots/) pour un aperçu de l'interface.
 
 ## Pistes d'amélioration (bonus)
 
-- Sauvegarde des conversations dans SQLite.
+- [x] Sauvegarde des conversations dans SQLite.
 - Exportation des conversations en PDF/TXT.
 - Paramétrage de la température du modèle.
 - Statistiques d'utilisation.
