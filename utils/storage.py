@@ -39,6 +39,7 @@ def init_db():
                 role TEXT NOT NULL,
                 content TEXT NOT NULL,
                 created_at TEXT NOT NULL,
+                response_time_seconds REAL,
                 FOREIGN KEY (conversation_id) REFERENCES conversations (id)
             )
             """
@@ -55,13 +56,23 @@ def create_conversation(model: str, title: str = "Nouvelle conversation") -> int
         return cursor.lastrowid
 
 
-def save_message(conversation_id: int, role: str, content: str) -> None:
-    """Enregistre un message dans une conversation existante."""
+def save_message(
+    conversation_id: int,
+    role: str,
+    content: str,
+    response_time_seconds: float | None = None,
+) -> None:
+    """Enregistre un message dans une conversation existante.
+
+    response_time_seconds : durée de génération de la réponse (messages
+    "assistant" uniquement), utilisée pour les statistiques d'utilisation.
+    """
     with _connect() as conn:
         conn.execute(
-            "INSERT INTO messages (conversation_id, role, content, created_at) "
-            "VALUES (?, ?, ?, ?)",
-            (conversation_id, role, content, _now()),
+            "INSERT INTO messages "
+            "(conversation_id, role, content, created_at, response_time_seconds) "
+            "VALUES (?, ?, ?, ?, ?)",
+            (conversation_id, role, content, _now(), response_time_seconds),
         )
 
 
@@ -81,6 +92,47 @@ def get_messages(conversation_id: int) -> list[sqlite3.Row]:
             "ORDER BY id ASC",
             (conversation_id,),
         ).fetchall()
+
+
+def get_stats() -> dict:
+    """Calcule des statistiques globales d'utilisation de l'assistant."""
+    with _connect() as conn:
+        total_conversations = conn.execute(
+            "SELECT COUNT(*) AS n FROM conversations"
+        ).fetchone()["n"]
+
+        total_user = conn.execute(
+            "SELECT COUNT(*) AS n FROM messages WHERE role = 'user'"
+        ).fetchone()["n"]
+
+        total_assistant = conn.execute(
+            "SELECT COUNT(*) AS n FROM messages WHERE role = 'assistant'"
+        ).fetchone()["n"]
+
+        total_characters = conn.execute(
+            "SELECT COALESCE(SUM(LENGTH(content)), 0) AS n "
+            "FROM messages WHERE role = 'assistant'"
+        ).fetchone()["n"]
+
+        avg_response_time = conn.execute(
+            "SELECT AVG(response_time_seconds) AS avg_time FROM messages "
+            "WHERE role = 'assistant' AND response_time_seconds IS NOT NULL"
+        ).fetchone()["avg_time"]
+
+        usage_by_model = conn.execute(
+            "SELECT model, COUNT(*) AS n FROM conversations "
+            "GROUP BY model ORDER BY n DESC"
+        ).fetchall()
+
+        return {
+            "total_conversations": total_conversations,
+            "total_messages": total_user + total_assistant,
+            "total_user_messages": total_user,
+            "total_assistant_messages": total_assistant,
+            "total_characters_generated": total_characters,
+            "avg_response_time_seconds": avg_response_time,
+            "usage_by_model": [dict(row) for row in usage_by_model],
+        }
 
 
 def _now() -> str:

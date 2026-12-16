@@ -18,6 +18,8 @@ dialoguer avec un modèle de langage exécuté **localement** via
   (`conversations.db`) et reprise d'une conversation passée depuis la barre latérale.
 - **Bonus** — Exportation de la conversation affichée au format TXT ou PDF.
 - **Bonus** — Réglage de la température du modèle (précision ↔ créativité des réponses).
+- **Bonus** — Statistiques d'utilisation (nombre de conversations, de messages,
+  de caractères générés, temps de réponse moyen, répartition par modèle).
 
 ## Modèle LLM utilisé
 
@@ -111,7 +113,7 @@ Voir le dossier [`screenshots/`](screenshots/) pour un aperçu de l'interface.
 - [x] Sauvegarde des conversations dans SQLite.
 - [x] Exportation des conversations en PDF/TXT.
 - [x] Paramétrage de la température du modèle.
-- Statistiques d'utilisation.
+- [x] Ajout d'un système de statistiques d'utilisation.
 - Système RAG pour interroger des documents PDF.
 
 ## Auteur

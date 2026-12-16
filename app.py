@@ -1,5 +1,7 @@
 """Interface Streamlit de l'assistant conversationnel basé sur Ollama."""
 
+import time
+
 import streamlit as st
 
 from config import DEFAULT_MODEL, DEFAULT_SYSTEM_PROMPT, DEFAULT_TEMPERATURE
@@ -9,6 +11,7 @@ from utils.history import add_message, new_history, visible_messages
 from utils.storage import (
     create_conversation,
     get_messages,
+    get_stats,
     init_db,
     list_conversations,
     save_message,
@@ -92,6 +95,32 @@ def render_sidebar(available_models: list[str]):
             st.rerun()
 
     render_export_buttons()
+    render_stats()
+
+
+def render_stats():
+    stats = get_stats()
+    if stats["total_conversations"] == 0:
+        return
+
+    st.sidebar.divider()
+    with st.sidebar.expander("📊 Statistiques d'utilisation"):
+        col1, col2 = st.columns(2)
+        col1.metric("Conversations", stats["total_conversations"])
+        col2.metric("Messages échangés", stats["total_messages"])
+
+        col3, col4 = st.columns(2)
+        col3.metric("Caractères générés", f"{stats['total_characters_generated']:,}".replace(",", " "))
+        avg_time = stats["avg_response_time_seconds"]
+        col4.metric(
+            "Temps de réponse moyen",
+            f"{avg_time:.1f} s" if avg_time is not None else "—",
+        )
+
+        if stats["usage_by_model"]:
+            st.caption("Conversations par modèle :")
+            for row in stats["usage_by_model"]:
+                st.write(f"- `{row['model']}` : {row['n']}")
 
 
 def render_export_buttons():
@@ -140,6 +169,7 @@ def handle_user_input(user_input: str):
     with st.chat_message("assistant"):
         placeholder = st.empty()
         full_response = ""
+        start_time = time.monotonic()
         try:
             for chunk in chat(
                 st.session_state.model,
@@ -153,9 +183,15 @@ def handle_user_input(user_input: str):
         except OllamaError as exc:
             full_response = f"⚠️ {exc}"
             placeholder.error(full_response)
+        response_time = time.monotonic() - start_time
 
     add_message(st.session_state.history, "assistant", full_response)
-    save_message(st.session_state.conversation_id, "assistant", full_response)
+    save_message(
+        st.session_state.conversation_id,
+        "assistant",
+        full_response,
+        response_time_seconds=response_time,
+    )
 
 
 def main():
