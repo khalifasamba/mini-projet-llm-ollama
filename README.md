@@ -20,6 +20,27 @@ dialoguer avec un modèle de langage exécuté **localement** via
 - **Bonus** — Réglage de la température du modèle (précision ↔ créativité des réponses).
 - **Bonus** — Statistiques d'utilisation (nombre de conversations, de messages,
   de caractères générés, temps de réponse moyen, répartition par modèle).
+- **Bonus** — Système RAG (Retrieval-Augmented Generation) : indexation de documents
+  PDF (découpage en segments, embeddings via Ollama, recherche de similarité cosinus)
+  pour que l'assistant réponde en s'appuyant sur leur contenu.
+
+## Système RAG (bonus)
+
+L'application permet d'importer un ou plusieurs fichiers PDF depuis la barre
+latérale (section *Documents (RAG)*). Chaque document est :
+
+1. **Extrait** en texte brut (`pypdf`).
+2. **Découpé** en segments chevauchants (`RAG_CHUNK_SIZE` / `RAG_CHUNK_OVERLAP`
+   dans `config.py`).
+3. **Vectorisé** via l'API d'embeddings d'Ollama (modèle `EMBEDDING_MODEL`,
+   par défaut `nomic-embed-text` — à télécharger avec `ollama pull nomic-embed-text`).
+4. **Stocké** dans `conversations.db` (table `document_chunks`).
+
+Lorsque l'option *« Utiliser les documents pour répondre »* est activée, chaque
+question de l'utilisateur est elle aussi vectorisée, comparée par similarité
+cosinus aux segments indexés, et les `RAG_TOP_K` extraits les plus pertinents
+sont injectés comme contexte dans le prompt envoyé au modèle. Les sources
+utilisées sont affichées dans un panneau dépliable sous la question.
 
 ## Modèle LLM utilisé
 
@@ -50,8 +71,9 @@ mini-projet-llm-ollama/
 ├── utils/
 │   ├── __init__.py
 │   ├── history.py        # Gestion de l'historique des conversations
-│   ├── storage.py         # Sauvegarde des conversations en SQLite (bonus)
-│   └── export.py          # Export des conversations en TXT/PDF (bonus)
+│   ├── storage.py         # Sauvegarde des conversations et documents en SQLite (bonus)
+│   ├── export.py          # Export des conversations en TXT/PDF (bonus)
+│   └── rag.py             # Extraction PDF, decoupage et recherche RAG (bonus)
 └── screenshots/
     └── interface.png
 ```
@@ -79,6 +101,11 @@ mini-projet-llm-ollama/
 3. Installer Ollama puis télécharger un modèle :
    ```bash
    ollama pull llama3.2
+   ```
+
+   Pour utiliser le système RAG (bonus), téléchargez aussi le modèle d'embedding :
+   ```bash
+   ollama pull nomic-embed-text
    ```
 
 4. Démarrer le serveur Ollama (si ce n'est pas déjà fait automatiquement) :
@@ -114,7 +141,7 @@ Voir le dossier [`screenshots/`](screenshots/) pour un aperçu de l'interface.
 - [x] Exportation des conversations en PDF/TXT.
 - [x] Paramétrage de la température du modèle.
 - [x] Ajout d'un système de statistiques d'utilisation.
-- Système RAG pour interroger des documents PDF.
+- [x] Intégration d'un système RAG permettant d'interroger des documents PDF.
 
 ## Auteur
 

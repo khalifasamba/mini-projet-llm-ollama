@@ -4,16 +4,27 @@ import time
 
 import streamlit as st
 
-from config import DEFAULT_MODEL, DEFAULT_SYSTEM_PROMPT, DEFAULT_TEMPERATURE
-from llm import OllamaError, chat, list_models
+from config import (
+    DEFAULT_MODEL,
+    DEFAULT_SYSTEM_PROMPT,
+    DEFAULT_TEMPERATURE,
+    EMBEDDING_MODEL,
+    RAG_TOP_K,
+)
+from llm import OllamaError, chat, embed, list_models
 from utils.export import to_pdf, to_txt
 from utils.history import add_message, new_history, visible_messages
+from utils.rag import build_context, chunk_text, extract_text_from_pdf, top_matches
 from utils.storage import (
     create_conversation,
+    delete_document,
+    get_all_document_chunks,
     get_messages,
     get_stats,
     init_db,
     list_conversations,
+    list_documents,
+    save_document_chunk,
     save_message,
 )
 
@@ -32,6 +43,8 @@ def init_session_state():
         st.session_state.temperature = DEFAULT_TEMPERATURE
     if "conversation_id" not in st.session_state:
         st.session_state.conversation_id = None
+    if "rag_enabled" not in st.session_state:
+        st.session_state.rag_enabled = False
 
 
 def reset_conversation():
@@ -96,6 +109,65 @@ def render_sidebar(available_models: list[str]):
 
     render_export_buttons()
     render_stats()
+    render_rag_section()
+
+
+def render_rag_section():
+    st.sidebar.divider()
+    st.sidebar.subheader("📄 Documents (RAG)")
+
+    uploaded_files = st.sidebar.file_uploader(
+        "Ajouter des PDF à interroger", type="pdf", accept_multiple_files=True
+    )
+    if uploaded_files and st.sidebar.button("Indexer les documents", use_container_width=True):
+        index_documents(uploaded_files)
+
+    documents = list_documents()
+    if documents:
+        st.session_state.rag_enabled = st.sidebar.checkbox(
+            "Utiliser les documents pour répondre",
+            value=st.session_state.rag_enabled,
+            help="L'assistant cherchera dans les documents indexés les extraits "
+            "les plus pertinents avant de répondre.",
+        )
+        for doc in documents:
+            col_name, col_del = st.sidebar.columns([3, 1])
+            col_name.caption(f"📎 {doc['filename']} ({doc['chunks']} segments)")
+            if col_del.button("🗑️", key=f"del_{doc['filename']}"):
+                delete_document(doc["filename"])
+                st.rerun()
+    else:
+        st.sidebar.caption("Aucun document indexé pour l'instant.")
+        st.session_state.rag_enabled = False
+
+
+def index_documents(uploaded_files) -> None:
+    with st.sidebar.status("Indexation en cours...", expanded=False) as status:
+        for uploaded_file in uploaded_files:
+            try:
+                text = extract_text_from_pdf(uploaded_file)
+                chunks = chunk_text(text)
+                for index, chunk in enumerate(chunks):
+                    vector = embed(EMBEDDING_MODEL, chunk)
+                    save_document_chunk(uploaded_file.name, index, chunk, vector)
+            except OllamaError as exc:
+                status.update(label=f"Erreur : {exc}", state="error")
+                return
+        status.update(label="Documents indexés avec succès.", state="complete")
+    st.rerun()
+
+
+def retrieve_rag_context(query: str) -> tuple[str, list[dict]]:
+    """Retourne le contexte à injecter et les segments source utilisés."""
+    chunks = get_all_document_chunks()
+    if not chunks:
+        return "", []
+    try:
+        query_embedding = embed(EMBEDDING_MODEL, query)
+    except OllamaError:
+        return "", []
+    matches = top_matches(query_embedding, chunks, top_k=RAG_TOP_K)
+    return build_context(matches), matches
 
 
 def render_stats():
@@ -166,6 +238,26 @@ def handle_user_input(user_input: str):
     with st.chat_message("user"):
         st.markdown(user_input)
 
+    messages_for_llm = list(st.session_state.history)
+    if st.session_state.rag_enabled:
+        context, sources = retrieve_rag_context(user_input)
+        if context:
+            messages_for_llm.insert(
+                len(messages_for_llm) - 1,
+                {
+                    "role": "system",
+                    "content": (
+                        "Utilise, si pertinents, les extraits de documents suivants "
+                        "pour répondre à la prochaine question de l'utilisateur :\n\n"
+                        f"{context}"
+                    ),
+                },
+            )
+            with st.expander("📎 Sources utilisées"):
+                for source in sources:
+                    st.caption(f"{source['filename']} (pertinence : {source['score']:.2f})")
+                    st.write(source["content"])
+
     with st.chat_message("assistant"):
         placeholder = st.empty()
         full_response = ""
@@ -173,7 +265,7 @@ def handle_user_input(user_input: str):
         try:
             for chunk in chat(
                 st.session_state.model,
-                st.session_state.history,
+                messages_for_llm,
                 stream=True,
                 temperature=st.session_state.temperature,
             ):

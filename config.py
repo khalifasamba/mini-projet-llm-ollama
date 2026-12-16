@@ -12,3 +12,9 @@ DEFAULT_SYSTEM_PROMPT = (
 REQUEST_TIMEOUT = 120
 
 DEFAULT_TEMPERATURE = 0.8
+
+# --- Paramètres du système RAG (bonus) ---
+EMBEDDING_MODEL = "nomic-embed-text"
+RAG_CHUNK_SIZE = 800
+RAG_CHUNK_OVERLAP = 150
+RAG_TOP_K = 3

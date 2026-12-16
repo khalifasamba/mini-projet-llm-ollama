@@ -74,6 +74,33 @@ def chat(
         raise OllamaError("Réponse invalide reçue d'Ollama.") from exc
 
 
+def embed(model: str, text: str) -> list[float]:
+    """Calcule le vecteur d'embedding d'un texte via Ollama (pour le RAG)."""
+    try:
+        response = requests.post(
+            f"{OLLAMA_BASE_URL}/api/embeddings",
+            json={"model": model, "prompt": text},
+            timeout=REQUEST_TIMEOUT,
+        )
+        response.raise_for_status()
+    except requests.exceptions.ConnectionError as exc:
+        raise OllamaError(
+            "Connexion refusée. Assurez-vous qu'Ollama est démarré "
+            "(commande : `ollama serve`)."
+        ) from exc
+    except requests.exceptions.RequestException as exc:
+        raise OllamaError(f"Erreur de communication avec Ollama : {exc}") from exc
+
+    try:
+        data = response.json()
+        return data["embedding"]
+    except (ValueError, KeyError) as exc:
+        raise OllamaError(
+            "Réponse d'embedding invalide. Le modèle "
+            f"'{model}' est-il bien installé (`ollama pull {model}`) ?"
+        ) from exc
+
+
 def _stream_chat_response(response):
     """Générateur qui produit les morceaux de texte d'une réponse en streaming."""
     import json

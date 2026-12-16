@@ -1,5 +1,6 @@
 """Persistance des conversations dans une base SQLite (bonus)."""
 
+import json
 import sqlite3
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -41,6 +42,18 @@ def init_db():
                 created_at TEXT NOT NULL,
                 response_time_seconds REAL,
                 FOREIGN KEY (conversation_id) REFERENCES conversations (id)
+            )
+            """
+        )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS document_chunks (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                filename TEXT NOT NULL,
+                chunk_index INTEGER NOT NULL,
+                content TEXT NOT NULL,
+                embedding TEXT NOT NULL,
+                created_at TEXT NOT NULL
             )
             """
         )
@@ -133,6 +146,52 @@ def get_stats() -> dict:
             "avg_response_time_seconds": avg_response_time,
             "usage_by_model": [dict(row) for row in usage_by_model],
         }
+
+
+def save_document_chunk(
+    filename: str, chunk_index: int, content: str, embedding: list[float]
+) -> None:
+    """Enregistre un segment de document indexé avec son embedding (RAG)."""
+    with _connect() as conn:
+        conn.execute(
+            "INSERT INTO document_chunks "
+            "(filename, chunk_index, content, embedding, created_at) "
+            "VALUES (?, ?, ?, ?, ?)",
+            (filename, chunk_index, content, json.dumps(embedding), _now()),
+        )
+
+
+def list_documents() -> list[dict]:
+    """Retourne la liste des documents indexés avec leur nombre de segments."""
+    with _connect() as conn:
+        rows = conn.execute(
+            "SELECT filename, COUNT(*) AS chunks FROM document_chunks "
+            "GROUP BY filename ORDER BY filename"
+        ).fetchall()
+        return [dict(row) for row in rows]
+
+
+def get_all_document_chunks() -> list[dict]:
+    """Retourne tous les segments indexés, embeddings décodés en liste de floats."""
+    with _connect() as conn:
+        rows = conn.execute(
+            "SELECT filename, chunk_index, content, embedding FROM document_chunks"
+        ).fetchall()
+        return [
+            {
+                "filename": row["filename"],
+                "chunk_index": row["chunk_index"],
+                "content": row["content"],
+                "embedding": json.loads(row["embedding"]),
+            }
+            for row in rows
+        ]
+
+
+def delete_document(filename: str) -> None:
+    """Supprime tous les segments indexés d'un document."""
+    with _connect() as conn:
+        conn.execute("DELETE FROM document_chunks WHERE filename = ?", (filename,))
 
 
 def _now() -> str:
